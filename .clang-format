@@ -34,6 +34,10 @@ BasedOnStyle: google
 DerivePointerAlignment: false
 IncludeBlocks: Regroup
 IncludeCategories:
+  - Regex: '^<arrow.*\.h>'
+    Priority: 3
+  - Regex: '^<parquet.*\.h>'
+    Priority: 3
   - Regex: '^<vtk.*\.h>'
     Priority: 3
   - Regex: '^<.*\.h>'

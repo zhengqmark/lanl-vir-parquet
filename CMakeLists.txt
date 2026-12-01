@@ -64,3 +64,12 @@ target_link_libraries(bench PRIVATE ${VTK_LIBRARIES} thrift::thrift
 vtk_module_autoinit(TARGETS bench
         MODULES ${VTK_LIBRARIES}
 )
+
+add_executable(arrow_pipeline arrow_pipeline.cc)
+target_link_libraries(arrow_pipeline PRIVATE Parquet::parquet_shared)
+
+add_executable(vtk_pipeline vtk_pipeline.cc)
+target_link_libraries(vtk_pipeline PRIVATE ${VTK_LIBRARIES})
+vtk_module_autoinit(TARGETS vtk_pipeline
+        MODULES ${VTK_LIBRARIES}
+)
