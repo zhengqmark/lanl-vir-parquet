@@ -107,7 +107,7 @@ RandomAccessFile* MetadataDir::Open(const std::string& name) {
   return new StringBufFile(&map_.at(name));
 }
 
-Dir* MetadataDir::GetDir(const std::string& name) { return NULL; }
+Dir* MetadataDir::GetDir(const std::string& name) { return nullptr; }
 
 bool MetadataDir::Stat(const std::string& name, FileStat* stat) {
   auto it = map_.find(name);
@@ -133,7 +133,7 @@ RandomAccessFile* ArrayDir::Open(const std::string& name) {
   return new VirtualFile(*arr_maps_.at(name), base_, false);
 }
 
-Dir* ArrayDir::GetDir(const std::string& name) { return NULL; }
+Dir* ArrayDir::GetDir(const std::string& name) { return nullptr; }
 
 bool ArrayDir::Stat(const std::string& name, FileStat* stat) {
   auto it = arr_maps_.find(name);
@@ -179,7 +179,7 @@ VtkTree::VtkTree(std::unordered_map<std::string, std::unique_ptr<Dir>>&& subdir,
       own_base_(own_base) {}
 
 RandomAccessFile* VtkTree::Open(const std::string& name) {
-  return NULL;  // TODO
+  return nullptr;  // TODO
 }
 
 Dir* VtkTree::GetDir(const std::string& name) {
