@@ -68,7 +68,7 @@ uint64_t current_micros() {
   return result;
 }
 
-int run_pipeline(const std::string& fname, const std::string& colname) {
+void run_pipeline(const std::string& fname, const std::string& colname) {
   uint64_t start = current_micros();
   vtkNew<vtkXMLStructuredGridReader> reader;
   reader->SetFileName(fname.c_str());
