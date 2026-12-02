@@ -42,7 +42,7 @@ As an example:
 tree /tmp/pv_insitu_300x300x300_24095/
 /tmp/pv_insitu_300x300x300_24095/
 ├── celldata
-│   └── vtkGhostType
+│   └── vtkGhostType.parquet
 ├── METADATA
 │   ├── byte_order
 │   ├── compressor
@@ -53,13 +53,13 @@ tree /tmp/pv_insitu_300x300x300_24095/
 │   ├── version
 │   └── WholeExtent
 └── pointdata
-    ├── prs
-    ├── rho
-    ├── tev
-    ├── v02
-    ├── v03
-    ├── vtkGhostType
-    └── vtkValidPointMask
+    ├── prs.parquet
+    ├── rho.parquet
+    ├── tev.parquet
+    ├── v02.parquet
+    ├── v03.parquet
+    ├── vtkGhostType.parquet
+    └── vtkValidPointMask.parquet
 
 4 directories, 16 files
 fusermount -u /tmp/pv_insitu_300x300x300_24095
