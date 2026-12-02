@@ -71,7 +71,7 @@ Once mounted, we can use strace to track reads to the underlying vtk file: `sudo
 
 # Performance Testing
 
-The `bench` program allows users to measure plain file read performance amd evaluate Virtual Parquet overhead. It supports two modes:
+The `bench` program allows users to measure plain file read performance and evaluate Virtual Parquet overhead. It supports two modes:
 
 - **Mode 0** - Uses standard POSIX I/O calls to read either a regular VTK file for baseline performance or a translated file through FUSE for end-to-end performance. The FUSE measurement includes both translation and FUSE overhead.
 - **Mode 1** - Reads translated data through Virtual Parquet’s internal API, bypassing FUSE. This measures translation overhead without FUSE overhead, complementing the end-to-end measurement in Mode 0.
