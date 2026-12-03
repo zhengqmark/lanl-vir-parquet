@@ -245,8 +245,8 @@ class LazyTree {
 
 VtkTree* LazyTree::GetOrInit() {
   std::call_once(init_flag_, [this] {
-    tree_.reset(static_cast<VtkTree*>(vtk_init_tree_int(
-        fname_, point_arr_filter_str_, cell_arr_filter_str_)));
+    tree_.reset(
+        ParseVtkFile(fname_, point_arr_filter_str_, cell_arr_filter_str_));
   });
   return tree_.get();
 }
@@ -260,52 +260,30 @@ void* vtk_lazy_init(const char* fname, const char* point_arr_filter_str,
   return new LazyTree(fname, point_arr_filter_str, cell_arr_filter_str);
 }
 
-// We guard against potential exceptions during tree initialization. Any
-// exception at this stage results in early program termination, since there is
-// no clear way to recover from an unparseable VTK file.
-
-// Once the tree has been successfully initialized, the program state is
-// effectively read-only and no further exceptions are expected. An exception
-// after this point would therefore indicate a programming error that should be
-// debugged rather than recovered from. We intentionally leave such exceptions
-// unhandled so that the program fails fast.
-void* vtk_init_tree_int(const char* fname, const char* point_arr_filter_str,
-                        const char* cell_arr_filter_str) {
-  try {
-    return ParseVtkFile(fname, point_arr_filter_str, cell_arr_filter_str);
-  } catch (const std::exception& e) {
-    fprintf(stderr, "Unable to init vtk tree. %s\n", e.what());
-    struct fuse_context* ctx = fuse_get_context();
-    if (ctx && ctx->fuse) {
-      fuse_exit(ctx->fuse);
-    }
-    return nullptr;
-  }
-}
-
-void* TEST_init_tree(const char* fname) {
-  try {
-    return ParseVtkFile(fname, nullptr, nullptr);
-  } catch (const std::exception& e) {
-    fprintf(stderr, "Unable to init vtk tree. %s\n", e.what());
-    exit(EXIT_FAILURE);
-  }
-}
-
 int vtk_getattr(const char* path, struct stat* statbuf,
                 struct fuse_file_info* fi) {
-  VtkTree* const tree =
-      reinterpret_cast<LazyTree*>(fuse_get_context()->private_data)
-          ->GetOrInit();
-  return Getattr(tree, path, statbuf);
+  try {
+    VtkTree* const tree =
+        reinterpret_cast<LazyTree*>(fuse_get_context()->private_data)
+            ->GetOrInit();
+    return Getattr(tree, path, statbuf);
+  } catch (const std::exception& e) {
+    fprintf(stderr, "Error GETATTR %s: %s\n", path, e.what());
+    return -EIO;
+  }
 }
 
 int vtk_readdir(const char* path, void* buf, fuse_fill_dir_t filler, off_t off,
                 struct fuse_file_info* fi, enum fuse_readdir_flags flags) {
-  VtkTree* const tree =
-      reinterpret_cast<LazyTree*>(fuse_get_context()->private_data)
-          ->GetOrInit();
-  return Readdir(tree, path, buf, filler);
+  try {
+    VtkTree* const tree =
+        reinterpret_cast<LazyTree*>(fuse_get_context()->private_data)
+            ->GetOrInit();
+    return Readdir(tree, path, buf, filler);
+  } catch (const std::exception& e) {
+    fprintf(stderr, "Error READDIR %s: %s\n", path, e.what());
+    return -EIO;
+  }
 }
 
 int vtk_open(const char* path, struct fuse_file_info* fi) {
@@ -316,10 +294,43 @@ int vtk_open(const char* path, struct fuse_file_info* fi) {
   if ((fi->flags & O_ACCMODE) != O_RDONLY) {
     return -EPERM;
   }
-  VtkTree* const tree =
-      reinterpret_cast<LazyTree*>(fuse_get_context()->private_data)
-          ->GetOrInit();
-  return Open(tree, path, fi);
+  try {
+    VtkTree* const tree =
+        reinterpret_cast<LazyTree*>(fuse_get_context()->private_data)
+            ->GetOrInit();
+    return Open(tree, path, fi);
+  } catch (const std::exception& e) {
+    fprintf(stderr, "Error OPEN %s: %s\n", path, e.what());
+    return -EIO;
+  }
+}
+
+int vtk_read(const char* path, char* buf, size_t size, off_t off,
+             struct fuse_file_info* fi) {
+  return Read(buf, size, off, fi);
+}
+
+int vtk_flush(const char* path, struct fuse_file_info* fi) { return 0; }
+
+int vtk_release(const char* path, struct fuse_file_info* fi) {
+  return Release(fi);
+}
+
+void vtk_destroy_tree(void* private_data) {
+  delete reinterpret_cast<LazyTree*>(fuse_get_context()->private_data);
+}
+
+// -------------------------------------
+// FUSE BYPASS API
+// -------------------------------------
+
+void* TEST_init_tree(const char* fname) {
+  try {
+    return ParseVtkFile(fname, nullptr, nullptr);
+  } catch (const std::exception& e) {
+    fprintf(stderr, "Unable to init vtk tree: %s\n", e.what());
+    exit(EXIT_FAILURE);
+  }
 }
 
 void* TEST_open(void* tree, const char* path) {
@@ -332,31 +343,16 @@ void* TEST_open(void* tree, const char* path) {
   }
 }
 
-int vtk_read(const char* path, char* buf, size_t size, off_t off,
-             struct fuse_file_info* fi) {
-  return Read(buf, size, off, fi);
-}
-
 int TEST_read(void* fh, char* buf, size_t size, off_t off) {
   struct fuse_file_info fi;
   fi.fh = reinterpret_cast<uintptr_t>(fh);
   return Read(buf, size, off, &fi);
 }
 
-int vtk_flush(const char* path, struct fuse_file_info* fi) { return 0; }
-
-int vtk_release(const char* path, struct fuse_file_info* fi) {
-  return Release(fi);
-}
-
 void TEST_close(void* fh) {
   struct fuse_file_info fi;
   fi.fh = reinterpret_cast<uintptr_t>(fh);
   Release(&fi);
-}
-
-void vtk_destroy_tree(void* private_data) {
-  delete reinterpret_cast<LazyTree*>(fuse_get_context()->private_data);
 }
 
 void TEST_destroy_tree(void* tree) { delete reinterpret_cast<VtkTree*>(tree); }
