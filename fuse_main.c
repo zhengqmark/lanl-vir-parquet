@@ -42,11 +42,13 @@
 
 static struct fs_conf {
   const char* underlying_file;
+  const char* pt_arrs;
+  const char* cl_arrs;
 } g_conf;
 
 static void* fs_init_tree(struct fuse_conn_info* conn,
                           struct fuse_config* cfg) {
-  return vtk_lazy_init(g_conf.underlying_file, NULL, NULL);
+  return vtk_lazy_init(g_conf.underlying_file, g_conf.pt_arrs, g_conf.cl_arrs);
 }
 
 static const struct fuse_operations fs_oper = {
@@ -62,6 +64,8 @@ static const struct fuse_operations fs_oper = {
 
 static const struct fuse_opt fs_opts[] = {
     {"underlying_file=%s", offsetof(struct fs_conf, underlying_file), 0},
+    {"--point_arrays=%s", offsetof(struct fs_conf, pt_arrs), 0},
+    {"--cell_arrays=%s", offsetof(struct fs_conf, cl_arrs), 0},
     FUSE_OPT_END,
 };
 
