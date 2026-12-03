@@ -69,6 +69,8 @@ The VTK file used in this example can be downloaded from [oceans11.lanl.gov](htt
 
 Once mounted, we can use strace to track reads to the underlying vtk file: `sudo strace -f -ttT -yy -e trace=pread64,preadv,preadv2 -o /tmp/fuse-read.trace -p "$(pgrep -n -f '/fuse_main')"`.
 
+One can verify that a Parquet file begins with the expected PAR1 magic bytes by running `sudo head -c 4 -- xx.parquet | od -An -tx1 -c`.
+
 # Performance Testing
 
 The `bench` program allows users to measure plain file read performance and evaluate Virtual Parquet overhead. It supports two modes:
