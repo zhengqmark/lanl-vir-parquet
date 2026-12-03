@@ -36,29 +36,11 @@
 #include <vtkNew.h>
 #include <vtkXMLStructuredGridReader.h>
 
-#include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
+#include <string>
 #include <sys/time.h>
-#include <unistd.h>
-
-int os_drop_caches() {
-  int fd = open("/proc/sys/vm/drop_caches", O_WRONLY);
-  if (fd == -1) {
-    perror("open drop_caches");
-    exit(EXIT_FAILURE);
-  }
-
-  if (write(fd, "3\n", 2) != 2) {
-    perror("write drop_caches");
-    close(fd);
-    exit(EXIT_FAILURE);
-  }
-
-  return close(fd);
-}
 
 uint64_t current_micros() {
   uint64_t result;
@@ -85,7 +67,6 @@ void run_pipeline(const std::string& fname, const std::string& colname) {
 
 int main(int argc, char* argv[]) {
   if (argc < 3) exit(EXIT_FAILURE);
-  os_drop_caches();
   run_pipeline(argv[1], argv[2]);
   return 0;
 }
