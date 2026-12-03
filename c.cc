@@ -39,7 +39,9 @@
 #include "vfs.h"
 
 #include <memory>
+#include <mutex>
 #include <stdint.h>
+#include <string>
 
 namespace {
 
@@ -223,9 +225,32 @@ int Release(struct fuse_file_info* fi) {
   return 0;
 }
 
+class LazyTree {
+ public:
+  explicit LazyTree(const std::string& underlying_path)
+      : underlying_path_(underlying_path) {}
+  VtkTree* GetOrInit();
+  ~LazyTree() {}
+
+ private:
+  const std::string underlying_path_;
+  std::once_flag init_flag_;
+  std::unique_ptr<VtkTree> tree_;
+};
+
+VtkTree* LazyTree::GetOrInit() {
+  std::call_once(init_flag_, [this] {
+    tree_.reset(
+        static_cast<VtkTree*>(vtk_init_tree_int(underlying_path_.c_str())));
+  });
+  return tree_.get();
+}
+
 }  // namespace
 
 extern "C" {
+
+void* vtk_lazy_init(const char* fname) { return new LazyTree(fname); }
 
 // We guard against potential exceptions during tree initialization. Any
 // exception at this stage results in early program termination, since there is
@@ -261,14 +286,16 @@ void* TEST_init_tree(const char* fname) {
 int vtk_getattr(const char* path, struct stat* statbuf,
                 struct fuse_file_info* fi) {
   VtkTree* const tree =
-      reinterpret_cast<VtkTree*>(fuse_get_context()->private_data);
+      reinterpret_cast<LazyTree*>(fuse_get_context()->private_data)
+          ->GetOrInit();
   return Getattr(tree, path, statbuf);
 }
 
 int vtk_readdir(const char* path, void* buf, fuse_fill_dir_t filler, off_t off,
                 struct fuse_file_info* fi, enum fuse_readdir_flags flags) {
   VtkTree* const tree =
-      reinterpret_cast<VtkTree*>(fuse_get_context()->private_data);
+      reinterpret_cast<LazyTree*>(fuse_get_context()->private_data)
+          ->GetOrInit();
   return Readdir(tree, path, buf, filler);
 }
 
@@ -281,7 +308,8 @@ int vtk_open(const char* path, struct fuse_file_info* fi) {
     return -EPERM;
   }
   VtkTree* const tree =
-      reinterpret_cast<VtkTree*>(fuse_get_context()->private_data);
+      reinterpret_cast<LazyTree*>(fuse_get_context()->private_data)
+          ->GetOrInit();
   return Open(tree, path, fi);
 }
 
@@ -319,7 +347,7 @@ void TEST_close(void* fh) {
 }
 
 void vtk_destroy_tree(void* private_data) {
-  delete reinterpret_cast<VtkTree*>(private_data);
+  delete reinterpret_cast<LazyTree*>(fuse_get_context()->private_data);
 }
 
 void TEST_destroy_tree(void* tree) { delete reinterpret_cast<VtkTree*>(tree); }

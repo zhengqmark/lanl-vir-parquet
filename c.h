@@ -43,6 +43,7 @@
 extern "C" {
 #endif
 
+void* vtk_lazy_init(const char* fname);
 void* vtk_init_tree_int(const char* fname);
 
 int vtk_getattr(const char* path, struct stat* statbuf,

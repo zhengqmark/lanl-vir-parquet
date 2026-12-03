@@ -44,9 +44,9 @@ static struct fs_conf {
   const char* underlying_file;
 } g_conf;
 
-static void* fs_init_tree(  //
-    struct fuse_conn_info* conn, struct fuse_config* cfg) {
-  return vtk_init_tree_int(g_conf.underlying_file);
+static void* fs_init_tree(struct fuse_conn_info* conn,
+                          struct fuse_config* cfg) {
+  return vtk_lazy_init(g_conf.underlying_file);
 }
 
 static const struct fuse_operations fs_oper = {
