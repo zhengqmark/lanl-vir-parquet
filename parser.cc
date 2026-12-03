@@ -45,7 +45,9 @@
 #include <vtkXMLStructuredGridReader.h>
 #include <vtkXMLUnstructuredGridReader.h>
 
+#include <sstream>
 #include <string_view>
+#include <unordered_set>
 
 namespace {
 
@@ -231,21 +233,27 @@ void ExtractPointsInfo(
 
 void ExtractFieldArrayInfo(
     vtkXMLReader* reader, vtkXMLDataElement* root,
+    const std::unordered_set<std::string>* point_arr_filter,
     std::unordered_map<std::string,
                        std::unordered_map<std::string, std::string>>*
         point_arr_info,
+    const std::unordered_set<std::string>* cell_arr_filter,
     std::unordered_map<std::string,
                        std::unordered_map<std::string, std::string>>*
         cell_arr_info) {
-  vtkXMLDataElement* pd = root->LookupElementWithName("PointData");
+  vtkXMLDataElement* const pd = root->LookupElementWithName("PointData");
   for (int i = 0; i < reader->GetNumberOfPointArrays(); i++) {
-    CopyAttrs(&(*point_arr_info)[reader->GetPointArrayName(i)],
-              pd->GetNestedElement(i));
+    const std::string name = reader->GetPointArrayName(i);
+    if (!point_arr_filter || point_arr_filter->count(name) != 0) {
+      CopyAttrs(&(*point_arr_info)[name], pd->GetNestedElement(i));
+    }
   }
-  vtkXMLDataElement* cd = root->LookupElementWithName("CellData");
+  vtkXMLDataElement* const cd = root->LookupElementWithName("CellData");
   for (int i = 0; i < reader->GetNumberOfCellArrays(); i++) {
-    CopyAttrs(&(*cell_arr_info)[reader->GetCellArrayName(i)],
-              cd->GetNestedElement(i));
+    const std::string name = reader->GetCellArrayName(i);
+    if (!cell_arr_filter || cell_arr_filter->count(name) != 0) {
+      CopyAttrs(&(*cell_arr_info)[name], cd->GetNestedElement(i));
+    }
   }
 }
 
@@ -269,9 +277,21 @@ vtkXMLReader* CreateReader(const std::string& mesh_type) {
   throw std::runtime_error("Unsupported vtk mesh type");
 }
 
+std::unordered_set<std::string> Split(const std::string& input) {
+  std::istringstream stream(input);
+  std::unordered_set<std::string> result;
+  for (std::string name; std::getline(stream, name, ',');) {
+    if (!name.empty()) {
+      result.insert(name);
+    }
+  }
+  return result;
+}
+
 VtkTree* ParseVtkFileInternal(const char* fname, const char* mesh_type,
-                              bool load_points = false,
-                              bool load_cells = false) {
+                              const char* point_arr_filter_str,
+                              const char* cell_arr_filter_str,
+                              bool load_pts = false, bool load_cls = false) {
   std::unordered_map<std::string, std::string> root_attrs;
   std::unordered_map<std::string, std::unordered_map<std::string, std::string>>
       point_arr_info;
@@ -301,11 +321,24 @@ VtkTree* ParseVtkFileInternal(const char* fname, const char* mesh_type,
   CopyAttrs(&root_attrs, root);
   const DataType header_type = ParseHeaderType(root_attrs);
   CopyAttrs(&root_attrs, root->FindNestedElementWithName(mesh_type));
-  ExtractFieldArrayInfo(reader, root, &point_arr_info, &cell_arr_info);
-  if (load_points) ExtractPointsInfo(root, &points_info);
-  if (load_cells) {
-    ExtractCellsInfo(root, &cells_info);
+
+  std::unordered_set<std::string>* point_arr_filter = nullptr;
+  std::unordered_set<std::string> point_arr_filter0;
+  if (point_arr_filter_str) {
+    point_arr_filter0 = Split(point_arr_filter_str);
+    point_arr_filter = &point_arr_filter0;
   }
+  std::unordered_set<std::string>* cell_arr_filter = nullptr;
+  std::unordered_set<std::string> cell_arr_filter0;
+  if (cell_arr_filter_str) {
+    cell_arr_filter0 = Split(cell_arr_filter_str);
+    cell_arr_filter = &cell_arr_filter0;
+  }
+  ExtractFieldArrayInfo(reader, root, point_arr_filter, &point_arr_info,
+                        cell_arr_filter, &cell_arr_info);
+
+  if (load_pts) ExtractPointsInfo(root, &points_info);
+  if (load_cls) ExtractCellsInfo(root, &cells_info);
 
   struct stat statbuf;
   std::unique_ptr<RandomAccessFile> file(NewOSFile(fname, &statbuf));
@@ -314,14 +347,14 @@ VtkTree* ParseVtkFileInternal(const char* fname, const char* mesh_type,
   subdirs.emplace("pointdata",
                   ParseArrayGroup(file.get(), codec, enc, header_type,
                                   point_arr_info, appended_data_pos));
-  if (load_points)
+  if (load_pts)
     subdirs.emplace("points",
                     ParseArrayGroup(file.get(), codec, enc, header_type,
                                     points_info, appended_data_pos));
   subdirs.emplace("celldata",
                   ParseArrayGroup(file.get(), codec, enc, header_type,
                                   cell_arr_info, appended_data_pos));
-  if (load_cells)
+  if (load_cls)
     subdirs.emplace("cells",
                     ParseArrayGroup(file.get(), codec, enc, header_type,
                                     cells_info, appended_data_pos));
@@ -335,12 +368,16 @@ bool EndsWith(std::string_view str, std::string_view suffix) {
 
 }  // namespace
 
-VtkTree* ParseVtkFile(const char* fname) {
+VtkTree* ParseVtkFile(const char* fname, const char* point_arr_filter_str,
+                      const char* cell_arr_filter_str) {
   if (EndsWith(fname, ".vtu"))
-    return ParseVtkFileInternal(fname, "UnstructuredGrid", true, true);
+    return ParseVtkFileInternal(fname, "UnstructuredGrid", point_arr_filter_str,
+                                cell_arr_filter_str, true, true);
   if (EndsWith(fname, ".vts"))
-    return ParseVtkFileInternal(fname, "StructuredGrid", true);
-  if (EndsWith(fname, ".vti")) return ParseVtkFileInternal(fname, "ImageData");
-
+    return ParseVtkFileInternal(fname, "StructuredGrid", point_arr_filter_str,
+                                cell_arr_filter_str, true);
+  if (EndsWith(fname, ".vti"))
+    return ParseVtkFileInternal(fname, "ImageData", point_arr_filter_str,
+                                cell_arr_filter_str);
   throw std::runtime_error("Unsupported vtk file format");
 }

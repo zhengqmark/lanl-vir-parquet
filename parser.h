@@ -36,4 +36,5 @@
 
 #include "vfs.h"
 
-VtkTree* ParseVtkFile(const char* fname);
+VtkTree* ParseVtkFile(const char* fname, const char* point_arr_filter_str,
+                      const char* cell_arr_filter_str);

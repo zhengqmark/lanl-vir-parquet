@@ -46,7 +46,7 @@ static struct fs_conf {
 
 static void* fs_init_tree(struct fuse_conn_info* conn,
                           struct fuse_config* cfg) {
-  return vtk_lazy_init(g_conf.underlying_file);
+  return vtk_lazy_init(g_conf.underlying_file, NULL, NULL);
 }
 
 static const struct fuse_operations fs_oper = {

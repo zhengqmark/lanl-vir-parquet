@@ -227,21 +227,26 @@ int Release(struct fuse_file_info* fi) {
 
 class LazyTree {
  public:
-  explicit LazyTree(const std::string& underlying_path)
-      : underlying_path_(underlying_path) {}
+  explicit LazyTree(const char* fname, const char* point_arr_filter_str,
+                    const char* cell_arr_filter_str)
+      : fname_(fname),
+        point_arr_filter_str_(point_arr_filter_str),
+        cell_arr_filter_str_(cell_arr_filter_str) {}
   VtkTree* GetOrInit();
   ~LazyTree() {}
 
  private:
-  const std::string underlying_path_;
+  const char* fname_;
+  const char* point_arr_filter_str_;
+  const char* cell_arr_filter_str_;
   std::once_flag init_flag_;
   std::unique_ptr<VtkTree> tree_;
 };
 
 VtkTree* LazyTree::GetOrInit() {
   std::call_once(init_flag_, [this] {
-    tree_.reset(
-        static_cast<VtkTree*>(vtk_init_tree_int(underlying_path_.c_str())));
+    tree_.reset(static_cast<VtkTree*>(vtk_init_tree_int(
+        fname_, point_arr_filter_str_, cell_arr_filter_str_)));
   });
   return tree_.get();
 }
@@ -250,7 +255,10 @@ VtkTree* LazyTree::GetOrInit() {
 
 extern "C" {
 
-void* vtk_lazy_init(const char* fname) { return new LazyTree(fname); }
+void* vtk_lazy_init(const char* fname, const char* point_arr_filter_str,
+                    const char* cell_arr_filter_str) {
+  return new LazyTree(fname, point_arr_filter_str, cell_arr_filter_str);
+}
 
 // We guard against potential exceptions during tree initialization. Any
 // exception at this stage results in early program termination, since there is
@@ -261,9 +269,10 @@ void* vtk_lazy_init(const char* fname) { return new LazyTree(fname); }
 // after this point would therefore indicate a programming error that should be
 // debugged rather than recovered from. We intentionally leave such exceptions
 // unhandled so that the program fails fast.
-void* vtk_init_tree_int(const char* fname) {
+void* vtk_init_tree_int(const char* fname, const char* point_arr_filter_str,
+                        const char* cell_arr_filter_str) {
   try {
-    return ParseVtkFile(fname);
+    return ParseVtkFile(fname, point_arr_filter_str, cell_arr_filter_str);
   } catch (const std::exception& e) {
     fprintf(stderr, "Unable to init vtk tree. %s\n", e.what());
     struct fuse_context* ctx = fuse_get_context();
@@ -276,7 +285,7 @@ void* vtk_init_tree_int(const char* fname) {
 
 void* TEST_init_tree(const char* fname) {
   try {
-    return ParseVtkFile(fname);
+    return ParseVtkFile(fname, nullptr, nullptr);
   } catch (const std::exception& e) {
     fprintf(stderr, "Unable to init vtk tree. %s\n", e.what());
     exit(EXIT_FAILURE);
