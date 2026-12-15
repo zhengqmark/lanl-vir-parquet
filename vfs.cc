@@ -34,6 +34,8 @@
 
 #include "vfs.h"
 
+#include "parser.h"
+
 #include <stdexcept>
 #include <string.h>
 
@@ -125,12 +127,12 @@ Iter* MetadataDir::NewIter() { return new KeyIter(&map_); }
 MetadataDir::~MetadataDir() {}
 
 ArrayDir::ArrayDir(
-    std::unordered_map<std::string, std::unique_ptr<FileMap>>&& maps,
+    std::unordered_map<std::string, std::unique_ptr<ArrayParser>>&& maps,
     RandomAccessFile* base, bool own_base)
     : arr_maps_(std::move(maps)), base_(base), own_base_(own_base) {}
 
 RandomAccessFile* ArrayDir::Open(const std::string& name) {
-  return new VirtualFile(*arr_maps_.at(name), base_, false);
+  return new VirtualFile(*arr_maps_.at(name)->GetOrParse(base_), base_, false);
 }
 
 Dir* ArrayDir::GetDir(const std::string& name) { return nullptr; }
@@ -138,7 +140,7 @@ Dir* ArrayDir::GetDir(const std::string& name) { return nullptr; }
 bool ArrayDir::Stat(const std::string& name, FileStat* stat) {
   auto it = arr_maps_.find(name);
   if (it != arr_maps_.end()) {
-    stat->file_size = it->second->file_size();
+    stat->file_size = it->second->GetOrParse(base_)->file_size();
     stat->is_dir = false;
     return true;
   } else {

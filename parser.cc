@@ -89,6 +89,8 @@ RandomAccessFile* NewArrayHeaderReader(RandomAccessFile* base, uint64_t offset,
   }
 }
 
+}  // namespace
+
 FileMap* ParseAppendedArray(RandomAccessFile* file, const std::string& name,
                             DataType type, CompressionType codec,
                             EncodingType enc, DataType header_type,
@@ -130,9 +132,11 @@ FileMap* ParseAppendedArray(RandomAccessFile* file, const std::string& name,
   }
 }
 
-FileMap* ParseVtkDataArray(
-    RandomAccessFile* file, const std::string& name, CompressionType codec,
-    EncodingType enc, DataType header_type,
+namespace {
+
+ArrayParser* InitVtkArrayParser(
+    const std::string& name, CompressionType codec, EncodingType enc,
+    DataType header_type,
     const std::unordered_map<std::string, std::string>& map,
     uint64_t appended_data_pos) {
   DataType type = DataType::UNKNOWN;
@@ -158,9 +162,8 @@ FileMap* ParseVtkDataArray(
   }
   const std::string& format = map.at("format");
   if (format == "appended") {
-    return ParseAppendedArray(
-        file, name, type, codec, enc, header_type,
-        atoll(map.at("offset").c_str()) + appended_data_pos);
+    return new ArrayParser(name, type, codec, enc, header_type,
+                           atoll(map.at("offset").c_str()) + appended_data_pos);
   } else {
     throw std::runtime_error("Unsupported data array format");
   }
@@ -172,15 +175,15 @@ Dir* ParseArrayGroup(
     const std::unordered_map<
         std::string, std::unordered_map<std::string, std::string>>& arr_info,
     uint64_t appended_data_pos) {
-  std::unordered_map<std::string, std::unique_ptr<FileMap>> maps;
+  std::unordered_map<std::string, std::unique_ptr<ArrayParser>> maps;
   for (auto& [name, info] : arr_info) {
 #if 0
     if (name == "vtkValidPointMask") continue;
     if (name == "vtkGhostType") continue;
 #endif
     std::string fname = name + ".parquet";
-    maps.emplace(fname, ParseVtkDataArray(file, name, codec, enc, header_type,
-                                          info, appended_data_pos));
+    maps.emplace(fname, InitVtkArrayParser(name, codec, enc, header_type, info,
+                                           appended_data_pos));
   }
   return new ArrayDir(std::move(maps), file, false);
 }

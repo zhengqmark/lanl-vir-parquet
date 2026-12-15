@@ -39,6 +39,43 @@
 #include <memory>
 #include <mutex>
 
+FileMap* ParseAppendedArray(RandomAccessFile* file, const std::string& name,
+                            DataType type, CompressionType codec,
+                            EncodingType enc, DataType header_type,
+                            uint64_t offset);
+
+class ArrayParser {
+ public:
+  ArrayParser(const std::string& name, DataType type, CompressionType codec,
+              EncodingType enc, DataType header_type, uint64_t off)
+      : name_(name),
+        type_(type),
+        codec_(codec),
+        enc_(enc),
+        header_type_(header_type),
+        off_(off) {}
+  FileMap* GetOrParse(RandomAccessFile* file);
+  ~ArrayParser() {}
+
+ private:
+  const std::string name_;
+  const DataType type_;
+  const CompressionType codec_;
+  const EncodingType enc_;
+  const DataType header_type_;
+  const uint64_t off_;
+  std::once_flag init_flag_;
+  std::unique_ptr<FileMap> map_;
+};
+
+inline FileMap* ArrayParser::GetOrParse(RandomAccessFile* file) {
+  std::call_once(init_flag_, [this, file] {
+    map_.reset(ParseAppendedArray(file, name_, type_, codec_, enc_,
+                                  header_type_, off_));
+  });
+  return map_.get();
+}
+
 VtkTree* ParseVtkFile(const char* fname, const char* point_arr_filter_str,
                       const char* cell_arr_filter_str);
 

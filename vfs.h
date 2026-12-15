@@ -41,6 +41,8 @@
 #include <sys/stat.h>
 #include <unordered_map>
 
+class ArrayParser;
+
 struct FileStat {
   FileStat();
   uint64_t file_size;
@@ -80,7 +82,7 @@ class MetadataDir : public Dir {
 
 class ArrayDir : public Dir {
  public:
-  ArrayDir(std::unordered_map<std::string, std::unique_ptr<FileMap>>&& maps,
+  ArrayDir(std::unordered_map<std::string, std::unique_ptr<ArrayParser>>&& maps,
            RandomAccessFile* base, bool own_base);
   virtual RandomAccessFile* Open(const std::string& name);
   virtual Dir* GetDir(const std::string& name);
@@ -89,7 +91,7 @@ class ArrayDir : public Dir {
   virtual ~ArrayDir();
 
  private:
-  const std::unordered_map<std::string, std::unique_ptr<FileMap>> arr_maps_;
+  const std::unordered_map<std::string, std::unique_ptr<ArrayParser>> arr_maps_;
   RandomAccessFile* base_;
   bool own_base_;
 };
