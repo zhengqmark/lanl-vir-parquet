@@ -80,7 +80,7 @@ The `bench` program allows users to measure plain file read performance and eval
 
 Specify the mode with `-m 0` for standard POSIX I/O or `-m 1` for Virtual Parquet’s internal API. By default, `bench` uses a 128 KiB read buffer. Use `-b <bufsz>` to change the buffer size.
 
-Use `arrow_pipeline` and `vtk_pipeline` to compare the end-to-end performance of reading an array through Virtual Parquet with Arrow’s Parquet reader versus reading it directly from the original VTK file with a VTK reader. All three programs (`bench`, `arrow_pipeline`, and `vtk_pipeline`) automatically drop the OS page cache and therefore require root privileges to run.
+Use `arrow_pipeline` and `vtk_pipeline` to compare the end-to-end performance of reading an array through Virtual Parquet with Arrow’s Parquet reader versus reading it directly from the original VTK file with a VTK reader.
 
 # Acknowledgement
 
