@@ -36,5 +36,34 @@
 
 #include "vfs.h"
 
+#include <memory>
+#include <mutex>
+
 VtkTree* ParseVtkFile(const char* fname, const char* point_arr_filter_str,
                       const char* cell_arr_filter_str);
+
+class Parser {
+ public:
+  Parser(const char* fname, const char* point_arr_filter_str,
+         const char* cell_arr_filter_str)
+      : fname_(fname),
+        point_arr_filter_str_(point_arr_filter_str),
+        cell_arr_filter_str_(cell_arr_filter_str) {}
+  VtkTree* GetOrParse();
+  ~Parser() {}
+
+ private:
+  const char* fname_;
+  const char* point_arr_filter_str_;
+  const char* cell_arr_filter_str_;
+  std::once_flag init_flag_;
+  std::unique_ptr<VtkTree> tree_;
+};
+
+inline VtkTree* Parser::GetOrParse() {
+  std::call_once(init_flag_, [this] {
+    tree_.reset(
+        ParseVtkFile(fname_, point_arr_filter_str_, cell_arr_filter_str_));
+  });
+  return tree_.get();
+}

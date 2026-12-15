@@ -43,8 +43,8 @@
 extern "C" {
 #endif
 
-void* vtk_lazy_init(const char* fname, const char* point_arr_filter_str,
-                    const char* cell_arr_filter_str);
+void* vtk_init(const char* fname, const char* point_arr_filter_str,
+               const char* cell_arr_filter_str);
 
 int vtk_getattr(const char* path, struct stat* statbuf,
                 struct fuse_file_info* fi);
@@ -54,8 +54,8 @@ int vtk_open(const char* path, struct fuse_file_info* fi);
 int vtk_read(const char* path, char* buf, size_t size, off_t off,
              struct fuse_file_info* fi);
 int vtk_flush(const char* path, struct fuse_file_info* fi);
-
 int vtk_release(const char* path, struct fuse_file_info* fi);
+
 void vtk_destroy_tree(void* tree);
 
 #ifdef __cplusplus

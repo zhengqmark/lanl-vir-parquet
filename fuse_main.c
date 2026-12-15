@@ -46,9 +46,8 @@ static struct fs_conf {
   const char* cl_arrs;
 } g_conf;
 
-static void* fs_init_tree(struct fuse_conn_info* conn,
-                          struct fuse_config* cfg) {
-  return vtk_lazy_init(g_conf.underlying_file, g_conf.pt_arrs, g_conf.cl_arrs);
+static void* fs_init(struct fuse_conn_info* conn, struct fuse_config* cfg) {
+  return vtk_init(g_conf.underlying_file, g_conf.pt_arrs, g_conf.cl_arrs);
 }
 
 static const struct fuse_operations fs_oper = {
@@ -58,7 +57,7 @@ static const struct fuse_operations fs_oper = {
     .flush = vtk_flush,
     .release = vtk_release,
     .readdir = vtk_readdir,
-    .init = fs_init_tree,
+    .init = fs_init,
     .destroy = vtk_destroy_tree,
 };
 
